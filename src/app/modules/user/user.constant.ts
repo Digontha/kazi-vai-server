@@ -4,12 +4,8 @@ const USER_MESSAGES = {
 };
 
 const USER_ROLES = {
-  STUDENT: 'student',
+  OWNER: 'owner',
   USER: 'user',
-  MODERATOR: 'moderator',
-  TEACHER: 'teacher',
-  STAFF: 'staff',
-  ADMIN: 'admin',
 } as const;
 
 const USER_LOGIN = {

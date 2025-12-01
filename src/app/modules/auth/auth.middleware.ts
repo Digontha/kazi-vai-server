@@ -80,12 +80,10 @@ export const authMiddleware = {
   requireAuth,
   verifyUserExists,
   requireRole,
-  requireAdmin: requireRole([userConstant.USER_ROLES.ADMIN]),
-  requireModerator: requireRole([userConstant.USER_ROLES.MODERATOR]),
+  requireAdmin: requireRole([userConstant.USER_ROLES.OWNER]),
   requireAdminAndModerator: requireRole([
-    userConstant.USER_ROLES.ADMIN,
-    userConstant.USER_ROLES.MODERATOR,
+    userConstant.USER_ROLES.OWNER,
   ]),
 
-  requireUser: requireRole([userConstant.USER_ROLES.USER, userConstant.USER_ROLES.ADMIN]),
+  requireUser: requireRole([userConstant.USER_ROLES.USER, userConstant.USER_ROLES.OWNER]),
 };
