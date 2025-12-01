@@ -60,7 +60,7 @@ const handleClerkWebhook = catchAsync(async (req, res) => {
   // Handle different event types
   switch (eventType) {
     case 'user.created':
-      await handleUserCreated(id, email_addresses, first_name, last_name, image_url);
+      await handleUserCreated(id, email_addresses, first_name, last_name,);
       break;
 
     case 'user.updated':
@@ -85,8 +85,7 @@ const handleUserCreated = async (
   clerkId: string,
   emailAddresses: Array<{ email_address: string }>,
   firstName?: string,
-  lastName?: string,
-  imageUrl?: string
+  lastName?: string
 ): Promise<void> => {
   try {
     const newUser = new UserModel({
@@ -94,8 +93,6 @@ const handleUserCreated = async (
       email: emailAddresses[0].email_address,
       firstName,
       lastName,
-      imageUrl,
-
       role: userConstant.USER_ROLES.USER,
     });
 

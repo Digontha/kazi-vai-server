@@ -36,7 +36,7 @@ const getAllUsersHandler = catchAsync(async (req, res) => {
   // not return admin
   const { meta, data } = await qb(UserModel)
     .select(selectedFields)
-    .search(req.query.search, ['firstName', 'lastName', 'email'])
+    .search(req.query.search, [ 'firstName', 'email'])
     .filter(filters)
     .sort('-createdAt')
     .paginate({
