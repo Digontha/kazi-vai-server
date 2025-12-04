@@ -80,10 +80,24 @@ export const deleteCategoryHandler = catchAsync(async (req, res) => {
   });
 });
 
+export const deleteMultiCategoryHandler = catchAsync(async (req, res) => {
+  console.log(req.body.ids,"req.params.ids")
+  const category = await categoryService.deleteMultiCategory(req.body.ids);
+
+  sendSuccessResponse(res, {
+    statusCode: StatusCodes.OK,
+    message: 'Category deleted successfully',
+    data: category,
+  });
+});
+
+
+
 export const categoryController = {
    createCategoryHandler,
    getCategoriesHandler,
    getCategoryByIdHandler,
    updateCategoryHandler,
-   deleteCategoryHandler
+   deleteCategoryHandler,
+   deleteMultiCategoryHandler,
 };
