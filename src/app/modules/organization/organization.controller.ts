@@ -83,10 +83,21 @@ export const deleteOrganizationHandler = catchAsync(async (req, res) => {
   });
 });
 
+export const deleteMultiOrganizationHandler = catchAsync(async (req, res) => {
+  const organization = await organizationService.deleteMultiOrganization(req.body.ids);
+
+  sendSuccessResponse(res, {
+    statusCode: StatusCodes.OK,
+    message: 'Organization deleted successfully',
+    data: organization,
+  });
+});
+
 export const organizationController = {
 organizationHandler,
 getOrganizationHandler,
 getOrganizationByIdHandler,
 updateOrganizationHandler,
-deleteOrganizationHandler
+deleteOrganizationHandler,
+deleteMultiOrganizationHandler,
 };

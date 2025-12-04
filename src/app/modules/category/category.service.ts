@@ -54,9 +54,19 @@ const deleteCategory = async (id: string) => {
   return deleted;
 };
 
+const deleteMultiCategory = async (ids: string) => {
+  console.log(ids,"ids")
+  const result = await CategoryModel.deleteMany({ _id: { $in: ids } });
+
+  if (result.deletedCount === 0) {
+    throw BadRequestError('No categories were deleted');
+  }
+};
+
 export const categoryService = {
   createCategory,
   getCategoryById,
   updateCategory,
   deleteCategory,
+  deleteMultiCategory,
 };

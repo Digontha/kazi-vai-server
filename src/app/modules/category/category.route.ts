@@ -37,6 +37,12 @@ defineRoutes(categoryRouter, [
     // middlewares: [validateRequest(categorySchema.createCategory)],
     handler: categoryController.deleteCategoryHandler,
   },
+  {
+    method: 'delete',
+    path: '/',
+    // middlewares: [validateRequest(categorySchema.createCategory)],
+    handler: categoryController.deleteMultiCategoryHandler,
+  },
   // add other routes as needed
 ]);
 

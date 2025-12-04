@@ -2,10 +2,9 @@ import { IOrganization } from './organization.schema';
 import OrganizationModel from './organization.model';
 import { BadRequestError, ConflictError } from '@/app/errors/apiError';
 
-
 const createOrganization = async (payload: IOrganization) => {
   if (!payload.name || !payload.logo) {
-    throw  BadRequestError('Organization name and logo are required');
+    throw BadRequestError('Organization name and logo are required');
   }
 
   const existingOrg = await OrganizationModel.findOne({ name: payload.name });
@@ -23,7 +22,7 @@ const getOrganizationById = async (id: string, selectedField?: string | null) =>
     : await OrganizationModel.findById(id);
 
   if (!organization) {
-    throw  BadRequestError('Organization not found');
+    throw BadRequestError('Organization not found');
   }
   return organization;
 };
@@ -38,7 +37,7 @@ const updateOrganization = async (
     : await OrganizationModel.findByIdAndUpdate(id, payload, { new: true });
 
   if (!organization) {
-    throw  BadRequestError('Organization not found');
+    throw BadRequestError('Organization not found');
   }
   return organization;
 };
@@ -46,9 +45,16 @@ const updateOrganization = async (
 const deleteOrganization = async (id: string) => {
   const organization = await OrganizationModel.findByIdAndDelete(id);
   if (!organization) {
-    throw  BadRequestError('Organization not found');
+    throw BadRequestError('Organization not found');
   }
   return organization;
+};
+
+const deleteMultiOrganization = async (ids: string) => {
+  const result = await OrganizationModel.deleteMany({ _id: { $in: ids } });
+  if (result.deletedCount === 0) {
+    throw BadRequestError('No categories were deleted');
+  }
 };
 
 export const organizationService = {
@@ -56,4 +62,5 @@ export const organizationService = {
   getOrganizationById,
   updateOrganization,
   deleteOrganization,
+  deleteMultiOrganization,
 };
