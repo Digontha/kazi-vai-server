@@ -101,10 +101,21 @@ export const deleteFoodsHandler = catchAsync(async (req, res) => {
   });
 });
 
+export const deleteMultiFoodsHandler = catchAsync(async (req, res) => {
+  const foods = await foodsService.deleteMultiFoods(req.body.ids);
+
+  sendSuccessResponse(res, {
+    statusCode: StatusCodes.OK,
+    message: 'Foods deleted successfully',
+    data: foods,
+  });
+});
+
 export const foodsController = {
   createFoodsHandler,
   getFoodsHandler,
   getFoodsByIdHandler,
   updateFoodsHandler,
   deleteFoodsHandler,
+  deleteMultiFoodsHandler,
 };

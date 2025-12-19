@@ -86,9 +86,17 @@ const deleteFoods = async (id: string) => {
   return food;
 };
 
+const deleteMultiFoods = async (ids: string) => {
+  const result = await FoodsModel.deleteMany({ _id: { $in: ids } });
+  if (result.deletedCount === 0) {
+    throw BadRequestError('No foods were deleted');
+  }
+};
+
 export const foodsService = {
   createFoods,
   getFoodsById,
   updateFoods,
   deleteFoods,
+  deleteMultiFoods,
 };
