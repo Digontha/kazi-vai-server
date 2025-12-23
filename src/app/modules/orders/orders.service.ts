@@ -5,10 +5,9 @@ import { Types } from 'mongoose';
 import { BadRequestError } from '@/app/errors/apiError';
 import UserModel from '../user/user.model';
 import FoodsModel from '../foods/foods.model';
+import { transactionService } from '../transaction/transaction.service';
 
-/**
- * Helpers
- */
+
 const addDays = (d: Date, days: number) => {
   const dt = new Date(d);
   dt.setDate(dt.getDate() + days);
@@ -44,21 +43,16 @@ const computeSubscriptionEndDate = (type: string | undefined, start?: Date | und
 const ensureObjectId = (id: string | Types.ObjectId) =>
   typeof id === 'string' ? new Types.ObjectId(id) : id;
 
-/**
- * Calculate priceAtOrder for an item
- * - for package: sum matched packageDays dayPrice using selectedDays[].dayName
- * - for single: use food.price * quantity
- */
+
 const calcItemPrice = (foodDoc: any, item: any) => {
   if (!foodDoc) throw BadRequestError('Food not found while calculating price');
 
   if (foodDoc.type === 'package') {
-    // selectedDays must be provided
+
     if (!item.selectedDays || !Array.isArray(item.selectedDays) || item.selectedDays.length === 0) {
       throw BadRequestError('selectedDays is required for package food items');
     }
 
-    // For each selectedDay look up dayPrice in foodDoc.packageDays by dayName
     let sum = 0;
     for (const sd of item.selectedDays) {
       const matched = (foodDoc.packageDays || []).find(
@@ -72,7 +66,6 @@ const calcItemPrice = (foodDoc: any, item: any) => {
     }
     return sum * (item.quantity || 1);
   } else {
-    // single food
     if (!item.date) {
       throw BadRequestError('date is required for single food items');
     }
@@ -80,22 +73,20 @@ const calcItemPrice = (foodDoc: any, item: any) => {
   }
 };
 
-/**
- * Create Orders
- */
+
 const createOrders = async (payload: IOrders) => {
-  // Basic validation
+
   if (!payload.userId) throw BadRequestError('userId is required');
   if (!payload.items || !Array.isArray(payload.items) || payload.items.length === 0) {
     throw BadRequestError('items are required');
   }
 
-  // Ensure user exists
+
   const user = await UserModel.findById(payload.userId);
   if (!user) throw BadRequestError('User not found');
 
-  // Prepare items: fetch each food, calculate priceAtOrder and validate package/single requirements
   const preparedItems = [];
+  const foodIds: Types.ObjectId[] = [];
   let totalAmount = 0;
 
   for (const it of payload.items) {
@@ -103,7 +94,6 @@ const createOrders = async (payload: IOrders) => {
     const foodDoc = await FoodsModel.findById(foodId);
     if (!foodDoc) throw BadRequestError(`Food not found for id ${it.foodId}`);
 
-    // calc priceAtOrder
     const priceAtOrder = calcItemPrice(foodDoc, it);
 
     preparedItems.push({
@@ -114,16 +104,20 @@ const createOrders = async (payload: IOrders) => {
       priceAtOrder,
     });
 
+    foodIds.push(foodDoc._id as Types.ObjectId);
     totalAmount += priceAtOrder;
   }
 
-  // Subscription endDate auto-calc if subscription.startDate provided
+
   let subscription = payload.subscription || { type: 'none' };
   if (subscription && subscription.type && subscription.type !== 'none' && subscription.startDate) {
-    subscription.endDate = computeSubscriptionEndDate(subscription.type, subscription.startDate as Date);
+    subscription.endDate = computeSubscriptionEndDate(
+      subscription.type,
+      subscription.startDate as Date
+    );
   }
 
-  // Build order document
+
   const orderPayload: any = {
     userId: payload.userId,
     items: preparedItems,
@@ -138,25 +132,33 @@ const createOrders = async (payload: IOrders) => {
     note: payload.note,
   };
 
-  // If paymentMethod is wallet, try to deduct immediately
+
   if (orderPayload.paymentMethod === 'wallet') {
     const userBalance = user.walletBalance ?? 0;
     if (userBalance < totalAmount) {
       throw BadRequestError('Insufficient wallet balance');
     }
 
-    // Deduct wallet
     user.walletBalance = userBalance - totalAmount;
 
-    // Add wallet transaction
     user.walletTransactions = user.walletTransactions || [];
+
     user.walletTransactions.push({
       amount: totalAmount,
       type: 'deduct',
       method: 'order',
-      foodId: undefined,
+      foodIds: foodIds.map((id) => id.toString()),
       createdAt: new Date(),
     });
+
+    await transactionService.createTransaction({
+      amount: totalAmount,
+      method: 'order',
+      type: 'deduct',
+      userId: user.id,
+      foodId: foodIds,
+    });
+    console.log('create createTransaction ');
 
     await user.save();
 
@@ -165,7 +167,7 @@ const createOrders = async (payload: IOrders) => {
 
   const created = await OrdersModel.create(orderPayload);
 
-  // Return created order populated minimally
+
   const populated = await OrdersModel.findById(created._id).populate([
     { path: 'userId', select: 'firstName lastName email' },
     { path: 'items.foodId', select: 'title price' },
@@ -174,11 +176,10 @@ const createOrders = async (payload: IOrders) => {
   return populated;
 };
 
-/**
- * GET single
- */
 const getOrderById = async (id: string, selectedField?: string | null) => {
-  const query = selectedField ? OrdersModel.findById(id).select(selectedField) : OrdersModel.findById(id);
+  const query = selectedField
+    ? OrdersModel.findById(id).select(selectedField)
+    : OrdersModel.findById(id);
 
   const order = await query
     .populate({ path: 'userId', select: 'firstName lastName email' })
@@ -188,17 +189,10 @@ const getOrderById = async (id: string, selectedField?: string | null) => {
   return order;
 };
 
-/**
- * UPDATE order
- * - If items provided, re-calc prices & total
- * - If paymentMethod changed to wallet & unpaid, attempt deduction
- * - Allow partial updates to status, paymentStatus, refundStatus, address, note, deliveryDate
- */
 const updateOrder = async (id: string, payload: Partial<IOrders>) => {
   const order = await OrdersModel.findById(id);
   if (!order) throw BadRequestError('Order not found');
 
-  // If items updated — re-calc
   if (payload.items && Array.isArray(payload.items) && payload.items.length > 0) {
     let totalAmount = 0;
     const newItems: any[] = [];
@@ -219,16 +213,23 @@ const updateOrder = async (id: string, payload: Partial<IOrders>) => {
     order.totalAmount = totalAmount;
   }
 
-  // Update subscription if provided
+
   if (payload.subscription) {
     order.subscription = payload.subscription as any;
     if (order?.subscription?.type !== 'none' && order?.subscription?.startDate) {
-      order.subscription.endDate = computeSubscriptionEndDate(order.subscription.type, order.subscription.startDate);
+      order.subscription.endDate = computeSubscriptionEndDate(
+        order.subscription.type,
+        order.subscription.startDate
+      );
     }
   }
 
-  // If paymentMethod changed to wallet and order is unpaid => try deduct
-  if (payload.paymentMethod && payload.paymentMethod === 'wallet' && order.paymentStatus !== 'paid') {
+
+  if (
+    payload.paymentMethod &&
+    payload.paymentMethod === 'wallet' &&
+    order.paymentStatus !== 'paid'
+  ) {
     const user = await UserModel.findById(order.userId);
     if (!user) throw BadRequestError('User not found for wallet payment');
 
@@ -242,7 +243,7 @@ const updateOrder = async (id: string, payload: Partial<IOrders>) => {
       amount: order.totalAmount,
       type: 'deduct',
       method: 'order',
-      foodId: undefined,
+      foodIds: order.items.map((i) => i.foodId.toString()),
       createdAt: new Date(),
     });
     await user.save();
@@ -251,7 +252,6 @@ const updateOrder = async (id: string, payload: Partial<IOrders>) => {
     order.paymentStatus = 'paid';
   }
 
-  // Update other top-level fields
   const updatable = ['status', 'paymentStatus', 'refundStatus', 'deliveryDate', 'address', 'note'];
   updatable.forEach((k) => {
     if ((payload as any)[k] !== undefined) {
@@ -269,15 +269,11 @@ const updateOrder = async (id: string, payload: Partial<IOrders>) => {
   return populated;
 };
 
-/**
- * DELETE order
- * - If paid by wallet, refund the user (simple full refund)
- */
 const deleteOrder = async (id: string) => {
   const order = await OrdersModel.findById(id);
   if (!order) throw BadRequestError('Order not found');
 
-  // Refund wallet if needed (simple behavior: only full refund)
+
   if (order.paymentMethod === 'wallet' && order.paymentStatus === 'paid' && order.totalAmount > 0) {
     const user = await UserModel.findById(order.userId);
     if (user) {
@@ -287,23 +283,21 @@ const deleteOrder = async (id: string) => {
         amount: order.totalAmount,
         type: 'add',
         method: 'order',
-        foodId: undefined,
+        foodIds: order.items.map((i) => i.foodId.toString()),
         createdAt: new Date(),
       });
+
       await user.save();
     }
   }
 
   const removed = await OrdersModel.findByIdAndDelete(id);
-
-  // return minimal-populated removed doc for consistency
   if (!removed) throw BadRequestError('Order not found');
   const populated = await OrdersModel.findById(removed._id).populate([
     { path: 'userId', select: 'firstName lastName email' },
     { path: 'items.foodId', select: 'title price' },
   ]);
 
-  // if findById returns null (because deleted) return the removed doc raw
   return populated || removed;
 };
 

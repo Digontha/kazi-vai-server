@@ -74,10 +74,10 @@ const userSchema = new Schema<IUser & Document>(
           required: true,
         },
 
-        foodId: {
-          type: Types.ObjectId,
+        foodIds: {
+          type: [Types.ObjectId],
           ref: 'Food',
-          default: null,
+          default: [],
         },
 
         createdAt: {
