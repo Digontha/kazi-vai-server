@@ -4,7 +4,7 @@ const USER_MESSAGES = {
 };
 
 const USER_ROLES = {
-  OWNER: 'owner',
+  OWNER: 'admin',
   USER: 'user',
 } as const;
 

@@ -1,116 +1,58 @@
-import { IUser } from './user.schema';
-import UserModel from './user.model';
-import { Types } from 'mongoose';
+
 import AppError from '@/app/errors/handlers/AppError';
 import { StatusCodes } from 'http-status-codes';
-import { userConstant } from './user.constant';
+import jwt from 'jsonwebtoken';
+import AdminModel from './user.model';
 
-const createUser = async (payload: IUser) => {
-  const created = await UserModel.create(payload);
-  return created;
-};
+const loginAdmin = async ({
+  email,
+  password,
+}: {
+  email: string;
+  password: string;
+}) => {
+  const admin = await AdminModel.findOne({ email }).select('+password');
 
-const getSingleUser = async ({ _id }: { _id: Types.ObjectId | string }) => {
-  const user = await UserModel.findById(_id).select('-__v');
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND);
-  }
-  return { user };
-};
-
-const updateUserRole = async ({ _id, role }: { _id: Types.ObjectId | string; role: string }) => {
-  if (!(Object.values(userConstant.USER_ROLES) as string[]).includes(role)) {
-    throw new AppError('Invalid role specified', StatusCodes.BAD_REQUEST);
+  if (!admin) {
+    throw new AppError('Admin not found', StatusCodes.NOT_FOUND);
   }
 
-  const user = await UserModel.findByIdAndUpdate(_id, { role }, { new: true });
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND);
-  }
-  return { user };
-};
-
-const deleteUser = async ({ _id }: { _id: Types.ObjectId | string }) => {
-  const user = await UserModel.findByIdAndDelete(_id);
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND);
-  }
-  return { user };
-};
-
-const getUserRole = async ({ userId }: { userId: Types.ObjectId | string }) => {
-  const user = await UserModel.findOne({ clerkId: userId });
-
-  if (!user) {
-    throw new AppError('User not found', StatusCodes.NOT_FOUND);
+  const isMatch = await admin.comparePassword(password);
+  if (!isMatch) {
+    throw new AppError('Invalid credentials', StatusCodes.UNAUTHORIZED);
   }
 
-  return { user };
-};
+  const jwtSecret = process.env.JWT_SECRET as string;
+  if (!jwtSecret) throw new Error('JWT_SECRET not configured');
 
-const statistics = async () => {
-  const totalUsers = await UserModel.countDocuments();
-  const adminUsers = await UserModel.countDocuments({ role: 'admin' });
-  const regularUsers = await UserModel.countDocuments({ role: 'user' });
+  const token = jwt.sign(
+    { userId: admin._id, email: admin.email, role: 'admin' },
+    jwtSecret,
+    { expiresIn: '7d' }
+  );
 
-  // Users created in last 7 days
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const newUsersThisWeek = await UserModel.countDocuments({
-    createdAt: { $gte: sevenDaysAgo },
-  });
+  const adminData = admin.toObject();
+  const { password: _, ...adminWithoutPassword } = adminData;
 
   return {
-    totalUsers,
-    newUsersThisWeek,
-    adminUsers,
-    regularUsers,
+    token,
+    user: adminWithoutPassword,
   };
 };
 
-const updateUserPermission = async ({
-  email,
-  newRole,
-  userId,
-}: {
-  email: string;
-  newRole: IUser['role'];
-  userId: Types.ObjectId | string;
-}) => {
-  const user = await UserModel.findOne({ email });
-  const loggedInUser = await UserModel.findOne({ clerkId: userId });
-  if (!loggedInUser) {
-    throw new AppError('UnAuthorize', StatusCodes.UNAUTHORIZED);
-  }
-  if (!user) {
-    throw new AppError('User not registered', StatusCodes.NOT_FOUND);
-  }
+const createAdmin = async (payload: any) => {
+  const exists = await AdminModel.findOne({ email: payload.email });
 
-  if (email === loggedInUser.email) {
-    throw new AppError('You cannot update your own role.', StatusCodes.BAD_REQUEST);
-  }
+  if (exists)
+    throw new AppError('Admin already exists', StatusCodes.CONFLICT);
 
-  // check if exist new role userConstant
-  if (!(Object.values(userConstant.USER_ROLES) as IUser['role'][]).includes(newRole)) {
-    throw new AppError('Invalid role specified', StatusCodes.BAD_REQUEST);
-  }
+  payload.role = 'admin';
 
-  if (user.role === newRole) {
-    throw new AppError('User already has the specified role', StatusCodes.BAD_REQUEST);
-  }
-
-  user.role = newRole;
-  await user.save();
-
-  return { user };
+  const created = await AdminModel.create(payload);
+  return created;
 };
 
-export const userService = {
-  createUser,
-  getSingleUser,
-  updateUserRole,
-  getUserRole,
-  deleteUser,
-  statistics,
-  updateUserPermission,
+export const authService = {
+  loginAdmin,
+  createAdmin,
 };

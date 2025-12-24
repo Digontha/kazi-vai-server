@@ -1,48 +1,24 @@
 import { Router } from 'express';
-import userRouter from '../modules/user/user.route';
-import authRouter from '../modules/auth/auth.route';
-import categoryRouter from '../modules/category/category.route';
-import organizationRouter from '../modules/organization/organization.route';
-import foodsRouter from '../modules/foods/foods.route';
-import ordersRouter from '../modules/orders/orders.route';
-import reviewRouter from '../modules/review/review.route';
-import transactionRouter from '../modules/transaction/transaction.route';
+import { AuthRoutes } from '../modules/user/user.route';
+import projectRouter from '../modules/project/project.route';
+import sectionRouter from '../modules/logo/logo.route';
 
 const router = Router();
 
 const routes = [
   {
-    path: '/users',
-    router: userRouter,
-  },
-  {
     path: '/auth',
-    router: authRouter,
+    router: AuthRoutes,
   },
   {
-    path: '/category',
-    router: categoryRouter,
+    path: '/project',
+    router: projectRouter,
   },
   {
-    path: '/organization',
-    router: organizationRouter,
+    path: '/logo',
+    router: sectionRouter,
   },
-  {
-    path: '/food',
-    router: foodsRouter,
-  },
-  {
-    path: '/order',
-    router: ordersRouter,
-  },
-  {
-    path: '/review',
-    router: reviewRouter,
-  },
-  {
-    path: '/transaction',
-    router: transactionRouter,
-  },
+
 ];
 
 routes.forEach((route) => {

@@ -1,26 +1,15 @@
-import { Schema, model, Document, Types } from 'mongoose';
-import { IUser } from './user.schema';
-import { userConstant } from './user.constant';
+import { Schema, model, Document } from "mongoose";
+import bcrypt from "bcrypt";
 
-const userSchema = new Schema<IUser & Document>(
+interface IAdmin extends Document {
+  email: string;
+  password: string;
+  role: "admin";
+  comparePassword(candidatePassword: string): Promise<boolean>;
+}
+
+const adminSchema = new Schema<IAdmin>(
   {
-    clerkId: {
-      type: String,
-      required: true,
-      unique: true,
-      index: true,
-    },
-
-    firstName: {
-      type: String,
-      trim: true,
-    },
-
-    lastName: {
-      type: String,
-      trim: true,
-    },
-
     email: {
       type: String,
       required: true,
@@ -29,90 +18,33 @@ const userSchema = new Schema<IUser & Document>(
       trim: true,
     },
 
-    phone: {
+    password: {
       type: String,
-      trim: true,
-    },
-
-    address: {
-      type: String,
-      trim: true,
-    },
-
-    imageUrl: {
-      type: String,
+      required: true,
+      select: false,
     },
 
     role: {
       type: String,
-      enum: Object.values(userConstant.USER_ROLES),
-      default: userConstant.USER_ROLES.USER,
-    },
-
-    // ✅ Wallet System
-    walletBalance: {
-      type: Number,
-      default: 0,
-    },
-
-    walletTransactions: [
-      {
-        amount: {
-          type: Number,
-          required: true,
-        },
-
-        type: {
-          type: String,
-          enum: ['add', 'deduct'],
-          required: true,
-        },
-
-        method: {
-          type: String,
-          enum: ['bkash', 'order'],
-          required: true,
-        },
-
-        foodIds: {
-          type: [Types.ObjectId],
-          ref: 'Food',
-          default: [],
-        },
-
-        createdAt: {
-          type: Date,
-          default: Date.now,
-        },
-      },
-    ],
-
-    // ✅ Pause history
-    pauseHistory: [
-      {
-        orderId: {
-          type: Types.ObjectId,
-          ref: 'Order',
-          required: true,
-        },
-        pausedAt: {
-          type: Date,
-          required: true,
-        },
-        resumedAt: {
-          type: Date,
-        },
-      },
-    ],
-
-    lastLogin: {
-      type: Date,
+      enum: ["admin"],
+      default: "admin",
     },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-const UserModel = model<IUser & Document>('User', userSchema);
-export default UserModel;
+// Hash password
+adminSchema.pre("save", async function (next) {
+  if (!this.isModified("password")) return next();
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+  next();
+});
+
+// Compare password
+adminSchema.methods.comparePassword = async function (candidatePassword: string) {
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+const AdminModel = model<IAdmin>("Admin", adminSchema);
+export default AdminModel;

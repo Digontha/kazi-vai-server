@@ -1,70 +1,29 @@
-import { z } from 'zod';
-import { userConstant } from './user.constant';
+import { z } from "zod";
 
-const walletTransactionSchema = z.object({
-  amount: z.number(),
-  type: z.enum(['add', 'deduct']),
-  method: z.enum(['bkash', 'order']),
-  foodIds: z.array(z.string()).optional(),
-  createdAt: z.date().optional(),
-});
-
-const pauseHistorySchema = z.object({
-  orderId: z.string(),
-  pausedAt: z.date(),
-  resumedAt: z.date().optional(),
-});
-
-const createUser = z.object({
+const createAdmin = z.object({
   body: z.object({
-    clerkId: z.string({ required_error: 'Clerk ID is required' }),
-
-    firstName: z.string({ required_error: 'firstName is required' }).min(1),
-    lastName: z.string({ required_error: 'lastName is required' }).min(1),
-
-    email: z.string({ required_error: 'Email is required' }).email('Invalid email address'),
-
-    phone: z.string().optional(),
-
-    address: z.string().optional(),
-
-    imageUrl: z.string().url('Invalid URL').optional(),
-
-    role: z.nativeEnum(userConstant.USER_ROLES).default(userConstant.USER_ROLES.USER),
-
-    walletBalance: z.number().default(0),
-
-    walletTransactions: z.array(walletTransactionSchema).optional().default([]),
-
-    pauseHistory: z.array(pauseHistorySchema).optional().default([]),
-
-    lastLogin: z.string().optional(),
+    email: z
+      .string({ required_error: "Email is required" })
+      .email("Invalid email"),
+    password: z
+      .string({ required_error: "Password is required" })
+      .min(6, "Password must be at least 6 characters"),
   }),
 });
 
-const updateUser = z.object({
-  body: createUser.shape.body.partial(),
-});
-
-const updateUserPermissions = z.object({
+const loginAdmin = z.object({
   body: z.object({
-    email: z.string({ required_error: 'Email is required' }).email('Invalid email address'),
+    email: z
+      .string({ required_error: "Email is required" })
+      .email("Invalid email"),
 
-    newRole: z.nativeEnum(userConstant.USER_ROLES),
+    password: z.string({ required_error: "Password is required" }),
   }),
 });
 
-const deleteUserFromClerk = z.object({
-  body: z.object({
-    clerkId: z.string({ required_error: 'Clerk ID is required' }),
-  }),
-});
-
-export const userSchema = {
-  createUser,
-  updateUser,
-  deleteUserFromClerk,
-  updateUserPermissions,
+export const adminSchema = {
+  createAdmin,
+  loginAdmin,
 };
 
-export type IUser = z.infer<typeof createUser>['body'];
+export type IAdmin = z.infer<typeof createAdmin>["body"];
